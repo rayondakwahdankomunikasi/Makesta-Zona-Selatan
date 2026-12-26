@@ -2,11 +2,58 @@ import { useMemo, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { DigitalCardB2 } from '../components/DigitalCardB2';
 import { useMakesta } from '../context/MakestaContext';
+import type { Participant } from '../types/makesta';
+
+type PrintLayoutMode = 'portrait' | 'portrait-full' | 'landscape';
+
+const LAYOUT_OPTIONS: Array<{
+  id: PrintLayoutMode;
+  label: string;
+  perPage: number;
+  pageSize: 'portrait' | 'landscape';
+  desc: string;
+}> = [
+  {
+    id: 'portrait',
+    label: 'Potret (9/lbr)',
+    perPage: 9,
+    pageSize: 'portrait',
+    desc: '3 kolom × 3 baris tegak (5,5 × 8,5 cm)',
+  },
+  {
+    id: 'portrait-full',
+    label: 'Potret Full (10/lbr)',
+    perPage: 10,
+    pageSize: 'portrait',
+    desc: '2 kolom × 5 baris rotasi 90° penuh 1 lembar A4 Potret',
+  },
+  {
+    id: 'landscape',
+    label: 'Lanskap (10/lbr)',
+    perPage: 10,
+    pageSize: 'landscape',
+    desc: '5 kolom × 2 baris penuh 1 lembar A4 Lanskap',
+  },
+];
+
+function chunkArray<T>(items: T[], size: number): T[][] {
+  const pages: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    pages.push(items.slice(i, i + size));
+  }
+  return pages;
+}
 
 export function CetakKartuPage() {
   const { user, isOperator, eventConfig, participants } = useMakesta();
   const [genderFilter, setGenderFilter] = useState<'semua' | 'L' | 'P'>('semua');
   const [selectedCodes, setSelectedCodes] = useState<Set<string>>(new Set());
+  const [layoutMode, setLayoutMode] = useState<PrintLayoutMode>('portrait');
+
+  const activeLayout = useMemo(
+    () => LAYOUT_OPTIONS.find((o) => o.id === layoutMode) ?? LAYOUT_OPTIONS[0],
+    [layoutMode]
+  );
 
   const visibleList = useMemo(
     () => participants.filter((p) => genderFilter === 'semua' || p.gender === genderFilter),
@@ -21,6 +68,11 @@ export function CetakKartuPage() {
     [visibleList, selectedCodes]
   );
 
+  const sheetPages = useMemo<Participant[][]>(
+    () => chunkArray(cardsToPrint, activeLayout.perPage),
+    [cardsToPrint, activeLayout.perPage]
+  );
+
   function toggleCode(code: string) {
     setSelectedCodes((prev) => {
       const next = new Set(prev);
@@ -29,6 +81,18 @@ export function CetakKartuPage() {
       return next;
     });
   }
+
+  const printGridClass =
+    layoutMode === 'landscape'
+      ? 'print-card-grid-landscape'
+      : layoutMode === 'portrait-full'
+        ? 'print-card-grid-portrait-full'
+        : 'print-card-grid-portrait';
+
+  const screenGridClass =
+    layoutMode === 'landscape'
+      ? 'grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-5'
+      : 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3';
 
   if (!user || !isOperator) {
     return (
@@ -42,20 +106,38 @@ export function CetakKartuPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 print:space-y-0">
+      {/* Dynamic @page rule so browser print dialog matches chosen Portrait / Landscape layout */}
+      <style>{`@media print { @page { size: A4 ${activeLayout.pageSize}; margin: 4mm; } }`}</style>
+
       <div className="no-print flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-ink">
             Cetak Kartu Digital B1
           </h1>
           <p className="mt-1 text-xs text-ink-muted tabular-nums">
-            {selectedCodes.size > 0
-              ? `${cardsToPrint.length} kartu B1 (5,5 × 8,5 cm) dipilih untuk cetak A4`
-              : `${visibleList.length} kartu peserta ukuran B1 (5,5 × 8,5 cm) siap cetak — 3 kartu per baris di kertas A4`}
+            {cardsToPrint.length} kartu · {sheetPages.length} lembar A4 · {activeLayout.desc}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap gap-1 rounded-lg bg-surface-muted p-1">
+            {LAYOUT_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setLayoutMode(opt.id)}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  layoutMode === opt.id
+                    ? 'bg-surface text-brand shadow-xs'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           <select
             value={genderFilter}
             onChange={(e) => {
@@ -96,6 +178,14 @@ export function CetakKartuPage() {
         </div>
       </div>
 
+      {layoutMode === 'portrait-full' && visibleList.length > 0 && (
+        <p className="no-print text-xs text-ink-muted">
+          Saat dicetak, setiap kartu otomatis diputar 90° menjadi 2 kolom × 5 baris agar muat{' '}
+          <strong className="text-ink">10 kartu penuh</strong> dalam 1 lembar A4 Potret dengan
+          ukuran asli B1 (5,5 × 8,5 cm).
+        </p>
+      )}
+
       {visibleList.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line bg-surface p-10 text-center">
           <h2 className="text-sm font-bold text-ink">Belum ada kartu untuk dicetak</h2>
@@ -104,10 +194,21 @@ export function CetakKartuPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 print-card-grid">
-          {cardsToPrint.map((p) => (
-            <div key={p.code} className="relative">
-              <DigitalCardB2 participant={p} config={eventConfig} compact />
+        <div className="space-y-8 print:space-y-0">
+          {sheetPages.map((pageCards, pageIndex) => (
+            <div key={pageIndex} className="print-sheet">
+              {sheetPages.length > 1 && (
+                <p className="no-print mb-3 text-xs font-semibold text-ink-muted">
+                  Lembar {pageIndex + 1} dari {sheetPages.length} ({pageCards.length} kartu)
+                </p>
+              )}
+              <div className={`${screenGridClass} ${printGridClass}`}>
+                {pageCards.map((p) => (
+                  <div key={p.code} className="relative print-card-slot">
+                    <DigitalCardB2 participant={p} config={eventConfig} compact />
+                  </div>
+                ))}
+              </div>
             </div>
           ))}
         </div>

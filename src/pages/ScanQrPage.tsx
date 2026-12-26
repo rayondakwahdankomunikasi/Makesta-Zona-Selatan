@@ -51,6 +51,36 @@ function playFeedbackTone(type: 'success' | 'warn' | 'error') {
   }
 }
 
+function speakFeedback(text: string, fallbackType: 'success' | 'warn' | 'error') {
+  try {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      playFeedbackTone(fallbackType);
+      return;
+    }
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    if (synth.paused) {
+      synth.resume();
+    }
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'id-ID';
+    utterance.rate = 1.05;
+    utterance.pitch = 1;
+    utterance.volume = 1;
+    const voices = synth.getVoices();
+    const idVoice = voices.find((v) => v.lang.toLowerCase().startsWith('id'));
+    if (idVoice) {
+      utterance.voice = idVoice;
+    }
+    utterance.onerror = () => {
+      playFeedbackTone(fallbackType);
+    };
+    synth.speak(utterance);
+  } catch {
+    playFeedbackTone(fallbackType);
+  }
+}
+
 export function ScanQrPage() {
   const {
     isOperator,
@@ -80,6 +110,19 @@ export function ScanQrPage() {
     const s = sessions.find((item) => item.id === activeSessionId);
     return s ? `Sesi ${s.id}: ${s.name}` : `Sesi ${activeSessionId}`;
   }, [sessions, activeSessionId]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+    const preloadVoices = () => {
+      synth.getVoices();
+    };
+    preloadVoices();
+    synth.addEventListener?.('voiceschanged', preloadVoices);
+    return () => {
+      synth.removeEventListener?.('voiceschanged', preloadVoices);
+    };
+  }, []);
 
   const processCode = useCallback(
     async (rawCode: string, method: AttendanceMethod) => {
@@ -114,14 +157,19 @@ export function ScanQrPage() {
           );
         }
         if (soundEnabled) {
-          if (res.status === 'success') playFeedbackTone('success');
-          else if (res.status === 'duplicate') playFeedbackTone('warn');
-          else playFeedbackTone('error');
+          if (res.status === 'success') {
+            speakFeedback('Berhasil', 'success');
+          } else {
+            speakFeedback('Sudah Absen', res.status === 'duplicate' ? 'warn' : 'error');
+          }
         }
         if (res.status === 'success') toast.success(res.message);
         else if (res.status === 'duplicate') toast(res.message);
         else toast.error(res.message);
       } catch (err) {
+        if (soundEnabled) {
+          speakFeedback('Sudah Absen', 'error');
+        }
         toast.error(err instanceof Error ? err.message : 'Gagal mencatat kehadiran.');
       } finally {
         processingRef.current = false;
@@ -313,7 +361,18 @@ export function ScanQrPage() {
             <h2 className="text-sm font-bold text-ink">Pemindai Kamera QR</h2>
             <button
               type="button"
-              onClick={() => setScannerActive((prev) => !prev)}
+              onClick={() => {
+                if (!scannerActive && soundEnabled && 'speechSynthesis' in window) {
+                  try {
+                    const warmup = new SpeechSynthesisUtterance('');
+                    warmup.volume = 0;
+                    window.speechSynthesis.speak(warmup);
+                  } catch {
+                    // Ignore warmup errors
+                  }
+                }
+                setScannerActive((prev) => !prev);
+              }}
               className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 scannerActive
                   ? 'border border-line bg-canvas text-ink hover:bg-surface-muted'

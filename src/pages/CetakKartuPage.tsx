@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Printer } from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
+import { toast } from 'sonner';
 import { DigitalCardB2 } from '../components/DigitalCardB2';
 import { useMakesta } from '../context/MakestaContext';
+import { downloadDigitalCard, type ExportImageFormat } from '../lib/cardExport';
 import type { Participant } from '../types/makesta';
 
 type PrintLayoutMode = 'portrait' | 'portrait-full' | 'landscape';
@@ -49,6 +51,20 @@ export function CetakKartuPage() {
   const [genderFilter, setGenderFilter] = useState<'semua' | 'L' | 'P'>('semua');
   const [selectedCodes, setSelectedCodes] = useState<Set<string>>(new Set());
   const [layoutMode, setLayoutMode] = useState<PrintLayoutMode>('portrait');
+  const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+
+  async function handleDownloadCard(p: Participant, format: ExportImageFormat) {
+    const key = `${p.code}_${format}`;
+    setDownloadingKey(key);
+    try {
+      await downloadDigitalCard(p, eventConfig, format);
+      toast.success(`Kartu B1 ${p.code} berhasil diunduh (${format.toUpperCase()}).`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal mengunduh kartu.');
+    } finally {
+      setDownloadingKey(null);
+    }
+  }
 
   const activeLayout = useMemo(
     () => LAYOUT_OPTIONS.find((o) => o.id === layoutMode) ?? LAYOUT_OPTIONS[0],
@@ -181,59 +197,85 @@ export function CetakKartuPage() {
           </p>
         </div>
       ) : (
-        <div className="space-y-8 print:space-y-0">
-          {sheetPages.map((pageCards, pageIndex) => (
-            <div key={pageIndex} className="print-sheet">
-              <p className="no-print mb-2 text-center text-xs font-semibold text-ink-muted tabular-nums">
-                Lembar A4 {activeLayout.pageSize === 'landscape' ? 'Lanskap' : 'Potret'}{' '}
-                {pageIndex + 1} / {sheetPages.length} — {pageCards.length} kartu (skala penuh 5,5 ×
-                8,5 cm)
-              </p>
-              <div className={`a4-sheet ${sheetLayoutClass}`}>
-                {pageCards.map((p) => (
-                  <div key={p.code} className="a4-card-slot">
-                    <DigitalCardB2 participant={p} config={eventConfig} compact />
-                  </div>
-                ))}
+        <>
+          {/* Clean responsive ID card gallery on screen (no A4 paper preview frame) */}
+          <div className="no-print grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {cardsToPrint.map((p) => (
+              <div key={p.code} className="space-y-2">
+                <DigitalCardB2 participant={p} config={eventConfig} compact />
+                <div className="flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    disabled={downloadingKey !== null}
+                    onClick={() => void handleDownloadCard(p, 'png')}
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-ink hover:bg-surface-muted disabled:opacity-50 cursor-pointer"
+                  >
+                    <Download className="h-3 w-3 text-brand" />
+                    PNG
+                  </button>
+                  <button
+                    type="button"
+                    disabled={downloadingKey !== null}
+                    onClick={() => void handleDownloadCard(p, 'jpg')}
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-ink hover:bg-surface-muted disabled:opacity-50 cursor-pointer"
+                  >
+                    <Download className="h-3 w-3 text-leaf" />
+                    JPG
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {visibleList.length > 0 && (
-        <section className="no-print rounded-xl border border-line bg-surface p-5">
-          <h2 className="text-sm font-bold text-ink">Pilih Kartu Tertentu (Opsional)</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">
-            Kosongkan pilihan untuk mencetak semua kartu yang sesuai filter.
-          </p>
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 max-h-64 overflow-y-auto">
-            {visibleList.map((p) => {
-              const checked = selectedCodes.has(p.code);
-              return (
-                <label
-                  key={p.code}
-                  className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors ${
-                    checked
-                      ? 'border-brand bg-brand-soft/60'
-                      : 'border-line bg-canvas hover:bg-surface-muted/60'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleCode(p.code)}
-                    className="h-3.5 w-3.5 accent-brand"
-                  />
-                  <span className="truncate font-medium text-ink">{p.name}</span>
-                  <span className="ml-auto font-mono text-[10px] text-brand tabular-nums shrink-0">
-                    {p.code}
-                  </span>
-                </label>
-              );
-            })}
+            ))}
           </div>
-        </section>
+
+          <section className="no-print rounded-xl border border-line bg-surface p-5">
+            <h2 className="text-sm font-bold text-ink">Pilih Kartu Tertentu (Opsional)</h2>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              Kosongkan pilihan untuk mencetak semua kartu yang sesuai filter. Saat dicetak, susunan
+              otomatis penuh satu halaman A4 ({activeLayout.desc}).
+            </p>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 max-h-64 overflow-y-auto">
+              {visibleList.map((p) => {
+                const checked = selectedCodes.has(p.code);
+                return (
+                  <label
+                    key={p.code}
+                    className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors ${
+                      checked
+                        ? 'border-brand bg-brand-soft/60'
+                        : 'border-line bg-canvas hover:bg-surface-muted/60'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleCode(p.code)}
+                      className="h-3.5 w-3.5 accent-brand"
+                    />
+                    <span className="truncate font-medium text-ink">{p.name}</span>
+                    <span className="ml-auto font-mono text-[10px] text-brand tabular-nums shrink-0">
+                      {p.code}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Off-screen on web, full A4 document sheets only when printing */}
+          <div className="print-cards-hidden" aria-hidden="true">
+            {sheetPages.map((pageCards, pageIndex) => (
+              <div key={pageIndex} className="print-sheet">
+                <div className={`a4-sheet ${sheetLayoutClass}`}>
+                  {pageCards.map((p) => (
+                    <div key={p.code} className="a4-card-slot">
+                      <DigitalCardB2 participant={p} config={eventConfig} compact />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

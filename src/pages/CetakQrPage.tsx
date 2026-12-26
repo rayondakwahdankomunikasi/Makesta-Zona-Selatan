@@ -1,12 +1,29 @@
 import { useMemo, useState } from 'react';
-import { Printer } from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
+import { toast } from 'sonner';
 import { QrCodeCanvas } from '../components/QrCodeCanvas';
 import { useMakesta } from '../context/MakestaContext';
+import { downloadQrSticker, type ExportImageFormat } from '../lib/cardExport';
+import type { Participant } from '../types/makesta';
 
 export function CetakQrPage() {
   const { user, isOperator, eventConfig, participants } = useMakesta();
   const [genderFilter, setGenderFilter] = useState<'semua' | 'L' | 'P'>('semua');
   const [selectedCodes, setSelectedCodes] = useState<Set<string>>(new Set());
+  const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+
+  async function handleDownloadSticker(p: Participant, format: ExportImageFormat) {
+    const key = `${p.code}_${format}`;
+    setDownloadingKey(key);
+    try {
+      await downloadQrSticker(p, eventConfig, format);
+      toast.success(`Stiker QR ${p.code} berhasil diunduh (${format.toUpperCase()}).`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal mengunduh stiker QR.');
+    } finally {
+      setDownloadingKey(null);
+    }
+  }
 
   const visibleList = useMemo(
     () => participants.filter((p) => genderFilter === 'semua' || p.gender === genderFilter),
@@ -126,6 +143,32 @@ export function CetakQrPage() {
                 </p>
                 <p className="mt-1 text-xs font-semibold text-ink truncate">{p.name}</p>
                 <p className="text-[10px] text-ink-muted truncate">{p.origin || '—'}</p>
+                <div className="no-print mt-3 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={downloadingKey !== null}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleDownloadSticker(p, 'png');
+                    }}
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-line bg-canvas px-2 py-1 text-[11px] font-semibold text-ink hover:bg-surface-muted disabled:opacity-50 cursor-pointer"
+                  >
+                    <Download className="h-3 w-3 text-brand" />
+                    PNG
+                  </button>
+                  <button
+                    type="button"
+                    disabled={downloadingKey !== null}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleDownloadSticker(p, 'jpg');
+                    }}
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-line bg-canvas px-2 py-1 text-[11px] font-semibold text-ink hover:bg-surface-muted disabled:opacity-50 cursor-pointer"
+                  >
+                    <Download className="h-3 w-3 text-leaf" />
+                    JPG
+                  </button>
+                </div>
               </div>
             );
           })}

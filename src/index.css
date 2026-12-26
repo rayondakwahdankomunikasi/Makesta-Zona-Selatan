@@ -79,81 +79,31 @@ h1, h2, h3, .font-display {
   display: none;
 }
 
-/* WYSIWYG A4 document preview sheets on screen (exact scale clones of printed paper) */
-.a4-sheet {
-  background: #ffffff;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  box-shadow: 0 6px 24px rgba(45, 25, 80, 0.08);
-  margin-left: auto;
-  margin-right: auto;
+/* Keep print card sheets off-screen on web (no visible preview) while pre-decoding images & QR canvases */
+.print-cards-hidden {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 0;
+  height: 0;
   overflow: hidden;
-  box-sizing: border-box;
-}
-
-.a4-sheet-portrait {
-  width: 100%;
-  max-width: 794px;
-  aspect-ratio: 210 / 297;
-  display: grid;
-  grid-template-columns: repeat(3, 26.19%);
-  justify-content: center;
-  align-content: start;
-  column-gap: 2.86%;
-  row-gap: 1.68%;
-  padding: 3.37% 0;
-}
-
-.a4-sheet-portrait-full {
-  width: 100%;
-  max-width: 794px;
-  aspect-ratio: 210 / 297;
-  display: grid;
-  grid-template-columns: repeat(2, 40.48%);
-  justify-content: center;
-  align-content: start;
-  column-gap: 2.86%;
-  row-gap: 0.84%;
-  padding: 1.68% 0;
-}
-
-.a4-sheet-portrait-full .a4-card-slot {
-  width: 100%;
-  aspect-ratio: 85 / 55;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.a4-sheet-portrait-full .a4-card-slot > .print-card-b1 {
-  width: 64.706% !important;
-  max-width: none !important;
-  flex-shrink: 0;
-  transform: rotate(90deg);
-  transform-origin: center center;
-}
-
-.a4-sheet-landscape {
-  width: 100%;
-  max-width: 1040px;
-  aspect-ratio: 297 / 210;
-  display: grid;
-  grid-template-columns: repeat(5, 18.52%);
-  justify-content: center;
-  align-content: start;
-  column-gap: 1.01%;
-  row-gap: 2.86%;
-  padding: 4.76% 0;
-}
-
-.a4-card-slot {
-  width: 100%;
-  position: relative;
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Print layout rules for B1 Digital Cards (5,5 x 8,5 cm / 55 x 85 mm) & QR Sticker Grid */
 @media print {
+  .print-cards-hidden {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
   @page {
     margin: 4mm;
   }

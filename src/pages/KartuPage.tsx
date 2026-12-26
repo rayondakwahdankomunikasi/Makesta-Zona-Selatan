@@ -3,7 +3,7 @@ import { Download, Printer, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { DigitalCardB2 } from '../components/DigitalCardB2';
 import { useMakesta } from '../context/MakestaContext';
-import { downloadDigitalCardPng } from '../lib/cardExport';
+import { downloadDigitalCard, type ExportImageFormat } from '../lib/cardExport';
 import type { Participant } from '../types/makesta';
 
 export function KartuPage() {
@@ -65,12 +65,14 @@ export function KartuPage() {
     }
   }
 
-  async function handleDownloadPng() {
+  async function handleDownload(format: ExportImageFormat) {
     if (!activeParticipant) return;
     setDownloading(true);
     try {
-      await downloadDigitalCardPng(activeParticipant, eventConfig, attendedCount ?? 0);
-      toast.success(`Kartu B1 ${activeParticipant.code} berhasil diunduh.`);
+      await downloadDigitalCard(activeParticipant, eventConfig, format);
+      toast.success(
+        `Kartu B1 ${activeParticipant.code} berhasil diunduh (${format.toUpperCase()}).`
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal membuat gambar kartu.');
     } finally {
@@ -114,15 +116,24 @@ export function KartuPage() {
         {activeParticipant ? (
           <div className="space-y-4">
             <DigitalCardB2 participant={activeParticipant} config={eventConfig} />
-            <div className="flex justify-center gap-2 no-print">
+            <div className="flex flex-wrap justify-center gap-2 no-print">
               <button
                 type="button"
                 disabled={downloading}
-                onClick={() => void handleDownloadPng()}
+                onClick={() => void handleDownload('png')}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-deep disabled:opacity-50 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
                 Unduh PNG
+              </button>
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={() => void handleDownload('jpg')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-brand/40 bg-brand-soft px-4 py-2 text-xs font-semibold text-brand-deep hover:bg-brand-soft/80 disabled:opacity-50 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Unduh JPG
               </button>
               <button
                 type="button"
@@ -152,21 +163,30 @@ export function KartuPage() {
             Kartu Peserta Digital B1
           </h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Ukuran B1 (5,5 × 8,5 cm). Pilih peserta untuk melihat pratinjau, mengunduh PNG resolusi
+            Ukuran B1 (5,5 × 8,5 cm). Pilih peserta untuk melihat, mengunduh PNG/JPG resolusi
             tinggi, atau mencetak.
           </p>
         </div>
 
         {activeParticipant && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={downloading}
-              onClick={() => void handleDownloadPng()}
+              onClick={() => void handleDownload('png')}
               className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-deep disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               Unduh PNG
+            </button>
+            <button
+              type="button"
+              disabled={downloading}
+              onClick={() => void handleDownload('jpg')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-brand/40 bg-brand-soft px-4 py-2 text-xs font-semibold text-brand-deep hover:bg-brand-soft/80 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Unduh JPG
             </button>
             <button
               type="button"

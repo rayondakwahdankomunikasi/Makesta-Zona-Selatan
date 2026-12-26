@@ -83,14 +83,25 @@ function drawTopRoundedRect(
   ctx.closePath();
 }
 
+export type ExportImageFormat = 'png' | 'jpg';
+
+function triggerDownload(canvas: HTMLCanvasElement, filename: string, format: ExportImageFormat) {
+  const mime = format === 'jpg' ? 'image/jpeg' : 'image/png';
+  const dataUrl = format === 'jpg' ? canvas.toDataURL(mime, 0.95) : canvas.toDataURL(mime);
+  const link = document.createElement('a');
+  link.download = `${filename}.${format}`;
+  link.href = dataUrl;
+  link.click();
+}
+
 /**
- * Ekspor ID Card peserta ukuran B1 (insert 5,5 x 8,5 cm / 55 x 85 mm) ke PNG resolusi tinggi
+ * Ekspor ID Card peserta ukuran B1 (insert 5,5 x 8,5 cm / 55 x 85 mm) ke PNG / JPG resolusi tinggi
  * (1100 x 1700 px ≈ 508 DPI saat dicetak 5,5 x 8,5 cm).
  */
-export async function downloadDigitalCardPng(
+export async function downloadDigitalCard(
   participant: Participant,
   config: EventConfig,
-  _attendedCount?: number
+  format: ExportImageFormat = 'png'
 ): Promise<void> {
   const W = 1100;
   const H = 1700; // Exact 5.5 : 8.5 (B1 insert 55 x 85 mm) ratio
@@ -176,7 +187,7 @@ export async function downloadDigitalCardPng(
   ctx.fillText(participant.code, textX, bandY + bandH - 58);
 
   // Right QR Box pinned to exact template frame coordinates (248 x 242 in 1100 x 1700)
-  // QR itself fills ~80% centered inside the box so it sits completely intact with crisp white border
+  // QR itself fills ~82% centered inside the box so it sits completely intact with crisp white border
   const qrBoxX = Math.round(W * 0.6965);
   const qrBoxY = Math.round(H * 0.8212);
   const qrBoxW = Math.round(W * 0.2251);
@@ -210,8 +221,135 @@ export async function downloadDigitalCardPng(
   );
   ctx.restore();
 
-  const link = document.createElement('a');
-  link.download = `kartu-b1-${participant.code}.png`;
-  link.href = canvas.toDataURL('image/png');
-  link.click();
+  triggerDownload(canvas, `kartu-b1-${participant.code}`, format);
+}
+
+export async function downloadDigitalCardPng(
+  participant: Participant,
+  config: EventConfig,
+  _attendedCount?: number
+): Promise<void> {
+  return downloadDigitalCard(participant, config, 'png');
+}
+
+/**
+ * Ekspor Stiker QR Code peserta ke PNG / JPG resolusi tinggi (900 x 1120 px).
+ */
+export async function downloadQrSticker(
+  participant: Participant,
+  config: EventConfig,
+  format: ExportImageFormat = 'png'
+): Promise<void> {
+  const W = 900;
+  const H = 1120;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // Solid white background (required for crisp JPG & scanner readability)
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle card frame
+  const pad = 28;
+  const cardX = pad;
+  const cardY = pad;
+  const cardW = W - pad * 2;
+  const cardH = H - pad * 2;
+
+  ctx.save();
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 32);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#e2d8f0';
+  ctx.stroke();
+  ctx.clip();
+
+  // Top pink-to-blue gradient accent bar
+  const topGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY);
+  topGrad.addColorStop(0, '#de6eb8');
+  topGrad.addColorStop(0.5, '#a577da');
+  topGrad.addColorStop(1, '#4c82e8');
+  ctx.fillStyle = topGrad;
+  ctx.fillRect(cardX, cardY, cardW, 20);
+  ctx.restore();
+
+  // Header label
+  const orgLabel = participant.gender === 'P' ? 'IPPNU' : 'IPNU';
+  const titleText = `${orgLabel} · ${(config.eventTitle || 'MAKESTA ZONA SELATAN').toUpperCase()}`;
+  ctx.fillStyle = '#7a49c4';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+  let displayTitle = titleText;
+  while (ctx.measureText(displayTitle).width > cardW - 72 && displayTitle.length > 8) {
+    displayTitle = `${displayTitle.slice(0, -2)}…`;
+  }
+  ctx.fillText(displayTitle, W / 2, cardY + 56);
+
+  // Crisp QR code with generous quiet zone for fast scanning
+  const qrBoxSize = 590;
+  const qrBoxX = Math.round((W - qrBoxSize) / 2);
+  const qrBoxY = cardY + 118;
+
+  ctx.save();
+  drawRoundedRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 24);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#f0e9f8';
+  ctx.stroke();
+  ctx.restore();
+
+  const qrSize = 540;
+  const qrCanvas = document.createElement('canvas');
+  await QRCode.toCanvas(qrCanvas, participant.code, {
+    width: qrSize,
+    margin: 2,
+    color: { dark: '#000000', light: '#ffffff' },
+    errorCorrectionLevel: 'M',
+  });
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    qrCanvas,
+    qrBoxX + Math.round((qrBoxSize - qrSize) / 2),
+    qrBoxY + Math.round((qrBoxSize - qrSize) / 2),
+    qrSize,
+    qrSize
+  );
+  ctx.restore();
+
+  // Unique code
+  ctx.fillStyle = '#532c96';
+  ctx.font = '800 50px "JetBrains Mono", monospace';
+  ctx.fillText(participant.code, W / 2, qrBoxY + qrBoxSize + 36);
+
+  // Participant name (up to 2 lines)
+  const nameMaxW = cardW - 88;
+  ctx.fillStyle = '#221b3b';
+  const cleanName = participant.name.trim();
+  const nameFontSize = cleanName.length > 26 ? 34 : 40;
+  ctx.font = `700 ${nameFontSize}px "Sora", "Plus Jakarta Sans", sans-serif`;
+  const lines = wrapText(ctx, cleanName, nameMaxW, 2);
+  let y = qrBoxY + qrBoxSize + 114;
+  for (const line of lines) {
+    ctx.fillText(line, W / 2, y);
+    y += Math.round(nameFontSize * 1.18);
+  }
+
+  // Origin / PAC
+  const originText = (participant.origin || config.location || '—').trim();
+  ctx.fillStyle = '#5d547a';
+  ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
+  let displayOrigin = originText;
+  while (ctx.measureText(displayOrigin).width > nameMaxW && displayOrigin.length > 4) {
+    displayOrigin = `${displayOrigin.slice(0, -2)}…`;
+  }
+  ctx.fillText(displayOrigin, W / 2, y + 10);
+
+  triggerDownload(canvas, `stiker-qr-${participant.code}`, format);
 }

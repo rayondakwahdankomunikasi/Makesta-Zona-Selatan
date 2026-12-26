@@ -1,0 +1,6 @@
+{
+  "name": "Absensi Digital Makesta Raya",
+  "description": "Sistem absensi digital peserta real-time 9 sesi, pemindai QR code, kartu peserta digital B2, cetak massal, dan manajemen acara Makesta ZONA Selatan Majalengka.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

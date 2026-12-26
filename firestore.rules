@@ -1,0 +1,229 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'rayondakom2025@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOperator() {
+      return isAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/committee/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/committee/$(request.auth.uid)).data.active == true
+      );
+    }
+
+    // Validation Blueprints (verbatim synchronized with firebase-blueprint.json)
+    function isValidCode(code) {
+      return code is string && code.size() >= 5 && code.size() <= 16 && code.matches('^[A-Z0-9-]+$');
+    }
+
+    function isValidEventConfig(data) {
+      return data.keys().hasAll(['eventTitle', 'organizer', 'activeSessionId', 'updatedAt'])
+        && data.keys().hasOnly(['eventTitle', 'organizer', 'eventDates', 'location', 'activeSessionId', 'totalParticipants', 'updatedAt'])
+        && data.eventTitle is string && data.eventTitle.size() >= 2 && data.eventTitle.size() <= 100
+        && data.organizer is string && data.organizer.size() >= 2 && data.organizer.size() <= 120
+        && (!('eventDates' in data) || (data.eventDates is string && data.eventDates.size() <= 80))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 120))
+        && (!('totalParticipants' in data) || (data.totalParticipants is int && data.totalParticipants >= 0))
+        && data.activeSessionId is int && data.activeSessionId >= 1 && data.activeSessionId <= 9
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasAll(['id', 'name', 'schedule', 'isActive'])
+        && data.keys().hasOnly(['id', 'name', 'schedule', 'isActive', 'presentCount', 'ipnuCount', 'ippnuCount'])
+        && data.id is int && data.id >= 1 && data.id <= 9
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.schedule is string && data.schedule.size() <= 60
+        && (!('presentCount' in data) || (data.presentCount is int && data.presentCount >= 0))
+        && (!('ipnuCount' in data) || (data.ipnuCount is int && data.ipnuCount >= 0))
+        && (!('ippnuCount' in data) || (data.ippnuCount is int && data.ippnuCount >= 0))
+        && data.isActive is bool;
+    }
+
+    function isValidParticipant(data) {
+      return data.keys().hasAll(['code', 'name', 'gender', 'origin', 'createdAt'])
+        && data.keys().hasOnly(['code', 'name', 'gender', 'origin', 'createdAt'])
+        && isValidCode(data.code)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && (data.gender == 'L' || data.gender == 'P')
+        && data.origin is string && data.origin.size() <= 100
+        && data.createdAt is timestamp;
+    }
+
+    function isValidParticipantAttendance(data) {
+      return data.keys().hasAll(['participantCode', 'sessionId', 'recordedBy', 'method', 'timestamp'])
+        && data.keys().hasOnly(['participantCode', 'sessionId', 'recordedBy', 'method', 'timestamp'])
+        && isValidCode(data.participantCode)
+        && data.sessionId is int && data.sessionId >= 1 && data.sessionId <= 9
+        && data.recordedBy is string && data.recordedBy.size() >= 1 && data.recordedBy.size() <= 128
+        && (data.method == 'qr' || data.method == 'manual')
+        && data.timestamp is timestamp;
+    }
+
+    function isValidCommitteeMember(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'active', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'active', 'createdAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.active is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'createdAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    // Event configuration (single document: main)
+    match /event_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'main';
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(configId) && configId == 'main'
+        && isValidEventConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidEventConfig(incoming())
+        && isValidId(configId) && configId == 'main'
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['eventTitle', 'organizer', 'eventDates', 'location', 'activeSessionId', 'totalParticipants', 'updatedAt'])) ||
+          (isOperator() && incoming().diff(existing()).affectedKeys().hasOnly(['activeSessionId', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // Training sessions 1-9 (public schedule + aggregate counters)
+    match /sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && resource.data.id >= 1 && resource.data.id <= 9;
+      allow list: if request.query.limit <= 20;
+      allow create: if isAdmin() && isValidId(sessionId)
+        && isValidSession(incoming())
+        && sessionId == string(incoming().id);
+      allow update: if isValidSession(incoming())
+        && isValidId(sessionId)
+        && incoming().id == existing().id
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'schedule', 'isActive', 'presentCount', 'ipnuCount', 'ippnuCount'])) ||
+          (isOperator() && incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'presentCount', 'ipnuCount', 'ippnuCount'])) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['presentCount', 'ipnuCount', 'ippnuCount'])
+            && ('presentCount' in existing()) && ('ipnuCount' in existing()) && ('ippnuCount' in existing())
+            && incoming().presentCount == existing().presentCount + 1
+            && (incoming().ipnuCount == existing().ipnuCount || incoming().ipnuCount == existing().ipnuCount + 1)
+            && (incoming().ippnuCount == existing().ippnuCount || incoming().ippnuCount == existing().ippnuCount + 1)
+            && (incoming().ipnuCount - existing().ipnuCount) + (incoming().ippnuCount - existing().ippnuCount) == 1
+          )
+        );
+      allow delete: if isAdmin() && isValidId(sessionId);
+    }
+
+    // Participants registry (zero PII: badge code, name, gender, origin)
+    match /participants/{code} {
+      allow get: if isValidId(code) && (isOperator() || code.matches('^MKS-[A-Z0-9]{6}$'));
+      allow list: if isOperator();
+      allow create: if isAdmin() && isValidId(code)
+        && isValidParticipant(incoming())
+        && incoming().code == code
+        && incoming().createdAt == request.time;
+      allow update: if isValidParticipant(incoming())
+        && isValidId(code)
+        && isAdmin()
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'gender', 'origin']);
+      allow delete: if isAdmin() && isValidId(code);
+    }
+
+    // Participant attendance records ({code}_S{sessionId}, sessions 1-9)
+    // Allows public kiosk QR scan create for valid registered MKS badge codes (no public update/delete/list)
+    match /participant_attendance/{recordId} {
+      allow get: if isValidId(recordId) && isOperator();
+      allow list: if isOperator();
+      allow create: if isValidId(recordId)
+        && isValidParticipantAttendance(incoming())
+        && incoming().timestamp == request.time
+        && recordId == incoming().participantCode + '_S' + string(incoming().sessionId)
+        && exists(/databases/$(database)/documents/participants/$(incoming().participantCode))
+        && (
+          (isOperator() && incoming().recordedBy == request.auth.uid) ||
+          (
+            incoming().recordedBy == 'kiosk-qr'
+            && incoming().participantCode.matches('^MKS-[A-Z0-9]{6}$')
+          )
+        );
+      allow update: if isValidParticipantAttendance(incoming())
+        && isValidId(recordId)
+        && isAdmin()
+        && incoming().participantCode == existing().participantCode
+        && incoming().sessionId == existing().sessionId
+        && incoming().recordedBy == existing().recordedBy
+        && incoming().timestamp == existing().timestamp
+        && incoming().diff(existing()).affectedKeys().hasOnly(['method']);
+      allow delete: if isOperator() && isValidId(recordId);
+    }
+
+    // Authorized scanner operators
+    match /committee/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid)
+        && isValidCommitteeMember(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidCommitteeMember(incoming())
+        && isValidId(uid)
+        && isAdmin()
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'active']);
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // Administrators: ONLY an already-registered Admin can create, update, or remove admins
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid)
+        && isValidAdminUser(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidAdminUser(incoming())
+        && isValidId(uid)
+        && isAdmin()
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName']);
+      allow delete: if isAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+  }
+}

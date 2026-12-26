@@ -1,0 +1,237 @@
+{
+  "entities": {
+    "EventConfig": {
+      "title": "EventConfig",
+      "description": "Global event metadata and active session selector for Makesta ZONA Selatan Majalengka.",
+      "type": "object",
+      "properties": {
+        "eventTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Display title of the event."
+        },
+        "organizer": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Organizing committee name."
+        },
+        "eventDates": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Date range label."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Venue location label."
+        },
+        "activeSessionId": {
+          "type": "integer",
+          "description": "Currently active participant session (1-9)."
+        },
+        "totalParticipants": {
+          "type": "integer",
+          "description": "Aggregate count of registered participants (non-PII)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when config was last updated."
+        }
+      },
+      "required": ["eventTitle", "organizer", "activeSessionId", "updatedAt"]
+    },
+    "Session": {
+      "title": "Session",
+      "description": "One of the 9 Makesta ZONA Selatan Majalengka training sessions.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "description": "Session number from 1 to 9."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Material or session title."
+        },
+        "schedule": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Optional day and time label."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether this session is currently accepting attendance scans."
+        },
+        "presentCount": {
+          "type": "integer",
+          "description": "Aggregate count of participants marked present for this session."
+        },
+        "ipnuCount": {
+          "type": "integer",
+          "description": "Aggregate count of IPNU (L) participants present."
+        },
+        "ippnuCount": {
+          "type": "integer",
+          "description": "Aggregate count of IPPNU (P) participants present."
+        }
+      },
+      "required": ["id", "name", "schedule", "isActive"]
+    },
+    "Participant": {
+      "title": "Participant",
+      "description": "Registered participant record (zero PII: no email, phone, or home address).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9-]+$",
+          "description": "Unique badge/QR code (e.g. MKS-AB12CD)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Full name."
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["L", "P"],
+          "description": "L for IPNU (male), P for IPPNU (female)."
+        },
+        "origin": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "PAC / PK / Ranting / School origin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        }
+      },
+      "required": ["code", "name", "gender", "origin", "createdAt"]
+    },
+    "ParticipantAttendance": {
+      "title": "ParticipantAttendance",
+      "description": "Attendance check-in record for a participant in a specific session (1-9).",
+      "type": "object",
+      "properties": {
+        "participantCode": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9-]+$",
+          "description": "Participant unique code."
+        },
+        "sessionId": {
+          "type": "integer",
+          "description": "Session ID (1-9)."
+        },
+        "recordedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of operator/admin recording the check-in."
+        },
+        "method": {
+          "type": "string",
+          "enum": ["qr", "manual"],
+          "description": "How attendance was recorded."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server check-in timestamp."
+        }
+      },
+      "required": ["participantCode", "sessionId", "recordedBy", "method", "timestamp"]
+    },
+    "CommitteeMember": {
+      "title": "CommitteeMember",
+      "description": "Authorized scanner/operator UID allowed to record participant attendance.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Operator display name or username."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether operator access is active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "active", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Admin UID record for elevated event management.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Admin display name or username."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/event_config/{configId}": {
+      "schema": { "$ref": "#/entities/EventConfig" },
+      "description": "Global event metadata and active session state (doc ID: main)."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/Session" },
+      "description": "Training sessions 1 through 9."
+    },
+    "/participants/{code}": {
+      "schema": { "$ref": "#/entities/Participant" },
+      "description": "Registered participants keyed by unique badge code."
+    },
+    "/participant_attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/ParticipantAttendance" },
+      "description": "Deterministic participant attendance records keyed by {code}_S{sessionId}."
+    },
+    "/committee/{uid}": {
+      "schema": { "$ref": "#/entities/CommitteeMember" },
+      "description": "Authorized scanner operators who can record participant attendance."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized event administrators."
+    }
+  }
+}

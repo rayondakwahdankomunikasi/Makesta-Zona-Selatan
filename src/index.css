@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+:root {
+  --canvas: #f7f4fc;
+  --surface: #ffffff;
+  --surface-muted: #f0e9f8;
+  --ink: #221b3b;
+  --ink-muted: #5d547a;
+  --line: #e2d8f0;
+  --brand: #7a49c4;
+  --brand-deep: #532c96;
+  --brand-soft: #f5ecfc;
+  --leaf: #3f7ee0;
+  --gold: #d86db5;
+  --danger: #dc2626;
+}
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-soft: var(--brand-soft);
+  --color-leaf: var(--leaf);
+  --color-gold: var(--gold);
+  --color-danger: var(--danger);
+}
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--canvas);
+  color: var(--ink);
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse 70% 420px at 8% 0%, rgba(224, 112, 185, 0.14), transparent 70%),
+    radial-gradient(ellipse 70% 420px at 92% 0%, rgba(76, 130, 232, 0.14), transparent 70%);
+  background-attachment: fixed;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+}
+
+/* Crisp white outline around the transparent PNG logo (matches ID card artwork) */
+.logo-outline-white {
+  filter:
+    drop-shadow(1.5px 0 0 #ffffff)
+    drop-shadow(-1.5px 0 0 #ffffff)
+    drop-shadow(0 1.5px 0 #ffffff)
+    drop-shadow(0 -1.5px 0 #ffffff)
+    drop-shadow(1px 1px 0 #ffffff)
+    drop-shadow(-1px -1px 0 #ffffff)
+    drop-shadow(1px -1px 0 #ffffff)
+    drop-shadow(-1px 1px 0 #ffffff)
+    drop-shadow(0 2px 6px rgba(45, 25, 80, 0.18));
+}
+
+/* Pink-to-blue gradient harmonized with the ID card template (accessible white text contrast) */
+.hero-pink-blue {
+  background: linear-gradient(135deg, #de6eb8 0%, #a577da 48%, #4c82e8 100%);
+}
+
+/* Override html5-qrcode default controls cleanly */
+#qr-reader video {
+  border-radius: 0.75rem;
+  object-fit: cover;
+}
+
+#qr-reader img[alt="Info icon"] {
+  display: none;
+}
+
+/* Print layout rules for B1 Digital Cards (5,5 x 8,5 cm / 55 x 85 mm) & QR Sticker Grid */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #221b3b !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-break-inside-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-card-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, 55mm) !important;
+    justify-content: center !important;
+    gap: 6mm !important;
+  }
+
+  .print-card-b1 {
+    width: 55mm !important;
+    height: 85mm !important;
+    max-width: none !important;
+    margin: 0 !important;
+    border-radius: 2mm !important;
+    border: 0.2mm dashed #cbd5e1 !important;
+    box-shadow: none !important;
+  }
+
+  .print-qr-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 6mm !important;
+  }
+}

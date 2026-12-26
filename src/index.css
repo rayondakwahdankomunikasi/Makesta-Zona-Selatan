@@ -79,6 +79,79 @@ h1, h2, h3, .font-display {
   display: none;
 }
 
+/* WYSIWYG A4 document preview sheets on screen (exact scale clones of printed paper) */
+.a4-sheet {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(45, 25, 80, 0.08);
+  margin-left: auto;
+  margin-right: auto;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.a4-sheet-portrait {
+  width: 100%;
+  max-width: 794px;
+  aspect-ratio: 210 / 297;
+  display: grid;
+  grid-template-columns: repeat(3, 26.19%);
+  justify-content: center;
+  align-content: start;
+  column-gap: 2.86%;
+  row-gap: 1.68%;
+  padding: 3.37% 0;
+}
+
+.a4-sheet-portrait-full {
+  width: 100%;
+  max-width: 794px;
+  aspect-ratio: 210 / 297;
+  display: grid;
+  grid-template-columns: repeat(2, 40.48%);
+  justify-content: center;
+  align-content: start;
+  column-gap: 2.86%;
+  row-gap: 0.84%;
+  padding: 1.68% 0;
+}
+
+.a4-sheet-portrait-full .a4-card-slot {
+  width: 100%;
+  aspect-ratio: 85 / 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.a4-sheet-portrait-full .a4-card-slot > .print-card-b1 {
+  width: 64.706% !important;
+  max-width: none !important;
+  flex-shrink: 0;
+  transform: rotate(90deg);
+  transform-origin: center center;
+}
+
+.a4-sheet-landscape {
+  width: 100%;
+  max-width: 1040px;
+  aspect-ratio: 297 / 210;
+  display: grid;
+  grid-template-columns: repeat(5, 18.52%);
+  justify-content: center;
+  align-content: start;
+  column-gap: 1.01%;
+  row-gap: 2.86%;
+  padding: 4.76% 0;
+}
+
+.a4-card-slot {
+  width: 100%;
+  position: relative;
+}
+
 /* Print layout rules for B1 Digital Cards (5,5 x 8,5 cm / 55 x 85 mm) & QR Sticker Grid */
 @media print {
   @page {
@@ -88,6 +161,7 @@ h1, h2, h3, .font-display {
   html,
   body {
     width: 100% !important;
+    height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
@@ -97,7 +171,17 @@ h1, h2, h3, .font-display {
     print-color-adjust: exact !important;
   }
 
+  #root,
+  #root > div {
+    display: block !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
   main {
+    display: block !important;
     max-width: none !important;
     width: 100% !important;
     margin: 0 !important;
@@ -130,31 +214,44 @@ h1, h2, h3, .font-display {
     page-break-after: always;
   }
 
-  /* Portrait 3x3 upright = 9 cards per A4 Portrait sheet (177 x 267 mm inside 202 x 289 mm) */
-  .print-card-grid-portrait {
+  .a4-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    aspect-ratio: auto !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  /* Portrait 3x3 upright = 9 cards per A4 Portrait sheet (177 x 265 mm, aligned top like a document) */
+  .a4-sheet-portrait {
     display: grid !important;
     grid-template-columns: repeat(3, 55mm) !important;
     justify-content: center !important;
-    align-content: center !important;
+    align-content: start !important;
     column-gap: 6mm !important;
-    row-gap: 6mm !important;
-    min-height: 272mm !important;
+    row-gap: 5mm !important;
+    padding: 8mm 0 0 0 !important;
   }
 
-  /* Portrait Full 2x5 rotated 90° = 10 cards per A4 Portrait sheet (176 x 283 mm inside 202 x 289 mm) */
-  .print-card-grid-portrait-full {
+  /* Portrait Full 2x5 rotated 90° = 10 cards per A4 Portrait sheet (176 x 285 mm, full edge-to-edge) */
+  .a4-sheet-portrait-full {
     display: grid !important;
     grid-template-columns: repeat(2, 85mm) !important;
     justify-content: center !important;
-    align-content: center !important;
+    align-content: start !important;
     column-gap: 6mm !important;
-    row-gap: 2mm !important;
-    min-height: 283mm !important;
+    row-gap: 2.5mm !important;
+    padding: 1mm 0 0 0 !important;
   }
 
-  .print-card-grid-portrait-full .print-card-slot {
+  .a4-sheet-portrait-full .a4-card-slot {
     width: 85mm !important;
     height: 55mm !important;
+    aspect-ratio: auto !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -163,21 +260,23 @@ h1, h2, h3, .font-display {
     page-break-inside: avoid;
   }
 
-  .print-card-grid-portrait-full .print-card-b1 {
+  .a4-sheet-portrait-full .a4-card-slot > .print-card-b1 {
+    width: 55mm !important;
+    height: 85mm !important;
     transform: rotate(90deg) !important;
     transform-origin: center center !important;
     flex-shrink: 0 !important;
   }
 
-  /* Landscape 5x2 upright = 10 cards per A4 Landscape sheet (287 x 176 mm inside 289 x 202 mm) */
-  .print-card-grid-landscape {
+  /* Landscape 5x2 upright = 10 cards per A4 Landscape sheet (287 x 176 mm, full width left-to-right) */
+  .a4-sheet-landscape {
     display: grid !important;
     grid-template-columns: repeat(5, 55mm) !important;
     justify-content: center !important;
-    align-content: center !important;
+    align-content: start !important;
     column-gap: 3mm !important;
     row-gap: 6mm !important;
-    min-height: 190mm !important;
+    padding: 9mm 0 0 0 !important;
   }
 
   .print-card-b1 {
@@ -194,21 +293,29 @@ h1, h2, h3, .font-display {
 
   .print-qr-grid {
     display: grid !important;
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: 5mm !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 3mm !important;
+    align-content: start !important;
+  }
+
+  .print-qr-grid > div {
+    padding: 2.5mm !important;
+    border-radius: 2mm !important;
+    border: 0.25mm dashed #94a3b8 !important;
   }
 }
 
 /* Auto-adapt if user toggles browser print orientation directly */
 @media print and (orientation: landscape) {
-  .print-card-grid-portrait {
+  .a4-sheet-portrait {
     grid-template-columns: repeat(5, 55mm) !important;
     column-gap: 3mm !important;
     row-gap: 6mm !important;
-    min-height: 190mm !important;
+    padding: 9mm 0 0 0 !important;
   }
 
   .print-qr-grid {
-    grid-template-columns: repeat(4, 1fr) !important;
+    grid-template-columns: repeat(6, 1fr) !important;
+    gap: 2.5mm !important;
   }
 }

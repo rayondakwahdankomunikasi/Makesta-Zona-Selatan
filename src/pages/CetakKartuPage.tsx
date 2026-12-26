@@ -82,17 +82,12 @@ export function CetakKartuPage() {
     });
   }
 
-  const printGridClass =
+  const sheetLayoutClass =
     layoutMode === 'landscape'
-      ? 'print-card-grid-landscape'
+      ? 'a4-sheet-landscape'
       : layoutMode === 'portrait-full'
-        ? 'print-card-grid-portrait-full'
-        : 'print-card-grid-portrait';
-
-  const screenGridClass =
-    layoutMode === 'landscape'
-      ? 'grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-5'
-      : 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3';
+        ? 'a4-sheet-portrait-full'
+        : 'a4-sheet-portrait';
 
   if (!user || !isOperator) {
     return (
@@ -178,14 +173,6 @@ export function CetakKartuPage() {
         </div>
       </div>
 
-      {layoutMode === 'portrait-full' && visibleList.length > 0 && (
-        <p className="no-print text-xs text-ink-muted">
-          Saat dicetak, setiap kartu otomatis diputar 90° menjadi 2 kolom × 5 baris agar muat{' '}
-          <strong className="text-ink">10 kartu penuh</strong> dalam 1 lembar A4 Potret dengan
-          ukuran asli B1 (5,5 × 8,5 cm).
-        </p>
-      )}
-
       {visibleList.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line bg-surface p-10 text-center">
           <h2 className="text-sm font-bold text-ink">Belum ada kartu untuk dicetak</h2>
@@ -197,14 +184,14 @@ export function CetakKartuPage() {
         <div className="space-y-8 print:space-y-0">
           {sheetPages.map((pageCards, pageIndex) => (
             <div key={pageIndex} className="print-sheet">
-              {sheetPages.length > 1 && (
-                <p className="no-print mb-3 text-xs font-semibold text-ink-muted">
-                  Lembar {pageIndex + 1} dari {sheetPages.length} ({pageCards.length} kartu)
-                </p>
-              )}
-              <div className={`${screenGridClass} ${printGridClass}`}>
+              <p className="no-print mb-2 text-center text-xs font-semibold text-ink-muted tabular-nums">
+                Lembar A4 {activeLayout.pageSize === 'landscape' ? 'Lanskap' : 'Potret'}{' '}
+                {pageIndex + 1} / {sheetPages.length} — {pageCards.length} kartu (skala penuh 5,5 ×
+                8,5 cm)
+              </p>
+              <div className={`a4-sheet ${sheetLayoutClass}`}>
                 {pageCards.map((p) => (
-                  <div key={p.code} className="relative print-card-slot">
+                  <div key={p.code} className="a4-card-slot">
                     <DigitalCardB2 participant={p} config={eventConfig} compact />
                   </div>
                 ))}
